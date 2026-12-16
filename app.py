@@ -319,7 +319,7 @@ def missing_settings():
 # --------------------------------------------------------------------------
 # Auth guard
 # --------------------------------------------------------------------------
-PUBLIC_PATHS = {"/api/session", "/api/login"}
+PUBLIC_PATHS = {"/api/session", "/api/login", "/api/cron/keepalive"}
 
 
 @app.before_request
@@ -372,6 +372,19 @@ def login():
 @app.post("/api/logout")
 def logout():
     session.clear()
+    return jsonify(ok=True)
+
+
+@app.get("/api/cron/keepalive")
+def cron_keepalive():
+    """Touched by Vercel Cron so the free Upstash database never sits idle
+    long enough to be auto-deactivated. Not part of the login flow."""
+    cron_secret = os.environ.get("CRON_SECRET")
+    if cron_secret:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header != f"Bearer {cron_secret}":
+            raise ApiError("Unauthorized.", 401)
+    r_cmd("SET", "bm:keepalive", str(int(time.time())))
     return jsonify(ok=True)
 
 
